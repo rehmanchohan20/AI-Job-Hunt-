@@ -1,0 +1,391 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String             @id @default(cuid()) @db.NVarChar(36)
+  fullName          String             @map("full_name") @db.NVarChar(255)
+  email             String             @unique @db.NVarChar(320)
+  passwordHash      String             @map("password_hash") @db.NVarChar(255)
+  role              String             @default("USER") @db.NVarChar(40)
+  phone             String?            @db.NVarChar(50)
+  linkedinUrl       String?            @map("linkedin_url") @db.NVarChar(2048)
+  githubUrl         String?            @map("github_url") @db.NVarChar(2048)
+  portfolioUrl      String?            @map("portfolio_url") @db.NVarChar(2048)
+  currentLocation   String?            @map("current_location") @db.NVarChar(255)
+  currentRole       String?            @map("current_role") @db.NVarChar(255)
+  yearsOfExperience Float?             @map("years_of_experience")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  profile           UserProfile?
+  refreshTokens     RefreshToken[]
+  resumes           Resume[]
+  jobsCreated       Job[]              @relation("JobsCreatedByUser")
+  jobMatches        JobMatch[]
+  tailoredResumes   TailoredResume[]
+  coverLetters      CoverLetter[]
+  applications      Application[]
+  gmailAccounts     GmailAccount[]
+  emailApplications EmailApplication[]
+  recruiters        Recruiter[]
+  searchKeywords    SearchKeyword[]
+  notifications     Notification[]
+  appSettings       AppSettings?
+  auditLogs         AuditLog[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  id                     String   @id @default(cuid()) @db.NVarChar(36)
+  userId                 String   @unique @map("user_id") @db.NVarChar(36)
+  targetRoles            String   @default("[]") @map("target_roles") @db.NVarChar(Max)
+  targetLocations        String   @default("[]") @map("target_locations") @db.NVarChar(Max)
+  expectedSalary         String?  @map("expected_salary") @db.NVarChar(120)
+  currentSalary          String?  @map("current_salary") @db.NVarChar(120)
+  noticePeriod           String?  @map("notice_period") @db.NVarChar(120)
+  visaStatus             String?  @map("visa_status") @db.NVarChar(255)
+  requiresSponsorship    Boolean  @default(false) @map("requires_sponsorship")
+  willingToRelocate      Boolean  @default(true) @map("willing_to_relocate")
+  workAuthorization      String?  @map("work_authorization") @db.NVarChar(Max)
+  defaultCoverLetterTone String?  @map("default_cover_letter_tone") @db.NVarChar(80)
+  applicationAnswersJson String?  @map("application_answers_json") @db.NVarChar(Max)
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+  user                   User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("user_profiles")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid()) @db.NVarChar(36)
+  userId       String    @map("user_id") @db.NVarChar(36)
+  tokenHash    String    @map("token_hash") @db.NVarChar(255)
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  replacedById String?   @map("replaced_by_id") @db.NVarChar(36)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Resume {
+  id              String           @id @default(cuid()) @db.NVarChar(36)
+  userId          String           @map("user_id") @db.NVarChar(36)
+  fileName        String           @map("file_name") @db.NVarChar(255)
+  fileUrl         String           @map("file_url") @db.NVarChar(2048)
+  fileType        String           @map("file_type") @db.NVarChar(80)
+  extractedText   String           @map("extracted_text") @db.NVarChar(Max)
+  parsedJson      String?          @map("parsed_json") @db.NVarChar(Max)
+  isActive        Boolean          @default(false) @map("is_active")
+  versionName     String?          @map("version_name") @db.NVarChar(120)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  user            User             @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  jobMatches      JobMatch[]
+  tailoredResumes TailoredResume[]
+
+  @@index([userId, isActive])
+  @@map("resumes")
+}
+
+model Job {
+  id                 String           @id @default(cuid()) @db.NVarChar(36)
+  createdByUserId    String?          @map("created_by_user_id") @db.NVarChar(36)
+  title              String           @db.NVarChar(300)
+  company            String           @db.NVarChar(200)
+  location           String?          @db.NVarChar(255)
+  city               String?          @db.NVarChar(120)
+  country            String?          @db.NVarChar(120)
+  remoteType         String           @default("UNKNOWN") @map("remote_type") @db.NVarChar(40)
+  jobType            String           @default("UNKNOWN") @map("job_type") @db.NVarChar(40)
+  seniority          String?          @db.NVarChar(80)
+  experienceRequired String?          @map("experience_required") @db.NVarChar(120)
+  postedDate         DateTime?        @map("posted_date")
+  source             String?          @db.NVarChar(120)
+  sourceUrl          String?          @map("source_url") @db.NVarChar(2048)
+  applicationUrl     String?          @map("application_url") @db.NVarChar(2048)
+  companyUrl         String?          @map("company_url") @db.NVarChar(2048)
+  description        String           @db.NVarChar(Max)
+  requiredSkills     String           @default("[]") @map("required_skills") @db.NVarChar(Max)
+  preferredSkills    String           @default("[]") @map("preferred_skills") @db.NVarChar(Max)
+  salary             String?          @db.NVarChar(120)
+  currency           String?          @db.NVarChar(20)
+  visaSponsorship    String?          @map("visa_sponsorship") @db.NVarChar(80)
+  relocation         String?          @db.NVarChar(80)
+  hrEmail            String?          @map("hr_email") @db.NVarChar(320)
+  descriptionHash    String           @map("description_hash") @db.NVarChar(64)
+  status             String           @default("FOUND") @db.NVarChar(40)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  createdByUser      User?            @relation("JobsCreatedByUser", fields: [createdByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  jobMatches         JobMatch[]
+  tailoredResumes    TailoredResume[]
+  coverLetters       CoverLetter[]
+  applications       Application[]
+
+  @@unique([title, company, descriptionHash])
+  @@index([createdByUserId])
+  @@index([status, postedDate])
+  @@map("jobs")
+}
+
+model JobMatch {
+  id                     String        @id @default(cuid()) @db.NVarChar(36)
+  userId                 String        @map("user_id") @db.NVarChar(36)
+  resumeId               String        @map("resume_id") @db.NVarChar(36)
+  jobId                  String        @map("job_id") @db.NVarChar(36)
+  matchScore             Int           @map("match_score")
+  fitCategory            String        @map("fit_category") @db.NVarChar(40)
+  recommendation         String        @default("SAVE") @db.NVarChar(40)
+  matchedSkills          String        @default("[]") @map("matched_skills") @db.NVarChar(Max)
+  missingSkills          String        @default("[]") @map("missing_skills") @db.NVarChar(Max)
+  domainMatch            String?       @map("domain_match") @db.NVarChar(255)
+  experienceMatch        String?       @map("experience_match") @db.NVarChar(255)
+  locationMatch          String?       @map("location_match") @db.NVarChar(255)
+  visaRelocationMatch    String?       @map("visa_relocation_match") @db.NVarChar(255)
+  aiReason               String        @map("ai_reason") @db.NVarChar(Max)
+  riskFlags              String        @default("[]") @map("risk_flags") @db.NVarChar(Max)
+  suggestedResumeChanges String        @default("[]") @map("suggested_resume_changes") @db.NVarChar(Max)
+  createdAt              DateTime      @default(now()) @map("created_at")
+  user                   User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  resume                 Resume        @relation(fields: [resumeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job                    Job           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications           Application[]
+
+  @@unique([userId, resumeId, jobId])
+  @@index([userId, matchScore])
+  @@map("job_matches")
+}
+
+model TailoredResume {
+  id               String        @id @default(cuid()) @db.NVarChar(36)
+  userId           String        @map("user_id") @db.NVarChar(36)
+  jobId            String        @map("job_id") @db.NVarChar(36)
+  resumeId         String        @map("resume_id") @db.NVarChar(36)
+  content          String        @db.NVarChar(Max)
+  fileUrlPdf       String?       @map("file_url_pdf") @db.NVarChar(2048)
+  fileUrlDocx      String?       @map("file_url_docx") @db.NVarChar(2048)
+  atsScore         Int           @map("ats_score")
+  atsKeywords      String        @default("[]") @map("ats_keywords") @db.NVarChar(Max)
+  missingKeywords  String        @default("[]") @map("missing_keywords") @db.NVarChar(Max)
+  differenceReport String        @default("[]") @map("difference_report") @db.NVarChar(Max)
+  createdAt        DateTime      @default(now()) @map("created_at")
+  user             User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job              Job           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  resume           Resume        @relation(fields: [resumeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications     Application[]
+
+  @@index([userId, jobId])
+  @@map("tailored_resumes")
+}
+
+model CoverLetter {
+  id           String        @id @default(cuid()) @db.NVarChar(36)
+  userId       String        @map("user_id") @db.NVarChar(36)
+  jobId        String        @map("job_id") @db.NVarChar(36)
+  content      String        @db.NVarChar(Max)
+  fileUrlPdf   String?       @map("file_url_pdf") @db.NVarChar(2048)
+  tone         String?       @db.NVarChar(80)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  user         User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job          Job           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications Application[]
+
+  @@index([userId, jobId])
+  @@map("cover_letters")
+}
+
+model Application {
+  id                 String             @id @default(cuid()) @db.NVarChar(36)
+  userId             String             @map("user_id") @db.NVarChar(36)
+  jobId              String             @map("job_id") @db.NVarChar(36)
+  jobMatchId         String?            @map("job_match_id") @db.NVarChar(36)
+  tailoredResumeId   String?            @map("tailored_resume_id") @db.NVarChar(36)
+  coverLetterId      String?            @map("cover_letter_id") @db.NVarChar(36)
+  status             String             @default("WAITING_APPROVAL") @db.NVarChar(40)
+  applicationChannel String?            @map("application_channel") @db.NVarChar(40)
+  approvalRequired   Boolean            @default(true) @map("approval_required")
+  approvedAt         DateTime?          @map("approved_at")
+  appliedAt          DateTime?          @map("applied_at")
+  notes              String?            @db.NVarChar(Max)
+  failureReason      String?            @map("failure_reason") @db.NVarChar(Max)
+  followUpDate       DateTime?          @map("follow_up_date")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  user               User               @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job                Job                @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  jobMatch           JobMatch?          @relation(fields: [jobMatchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tailoredResume     TailoredResume?    @relation(fields: [tailoredResumeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  coverLetter        CoverLetter?       @relation(fields: [coverLetterId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  logs               ApplicationLog[]
+  emailApplications  EmailApplication[]
+  emailReplies       EmailReply[]
+
+  @@unique([userId, jobId])
+  @@index([userId, status])
+  @@map("applications")
+}
+
+model ApplicationLog {
+  id            String      @id @default(cuid()) @db.NVarChar(36)
+  applicationId String      @map("application_id") @db.NVarChar(36)
+  action        String      @db.NVarChar(100)
+  message       String      @db.NVarChar(Max)
+  metadataJson  String?     @map("metadata_json") @db.NVarChar(Max)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([applicationId, createdAt])
+  @@map("application_logs")
+}
+
+model GmailAccount {
+  id                    String   @id @default(cuid()) @db.NVarChar(36)
+  userId                String   @map("user_id") @db.NVarChar(36)
+  email                 String   @db.NVarChar(320)
+  accessTokenEncrypted  String   @map("access_token_encrypted") @db.NVarChar(Max)
+  refreshTokenEncrypted String   @map("refresh_token_encrypted") @db.NVarChar(Max)
+  tokenExpiry           DateTime @map("token_expiry")
+  scopes                String   @default("[]") @db.NVarChar(Max)
+  isActive              Boolean  @default(true) @map("is_active")
+  connectedAt           DateTime @default(now()) @map("connected_at")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  user                  User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, email])
+  @@map("gmail_accounts")
+}
+
+model EmailApplication {
+  id              String       @id @default(cuid()) @db.NVarChar(36)
+  applicationId   String       @map("application_id") @db.NVarChar(36)
+  userId          String       @map("user_id") @db.NVarChar(36)
+  recipientEmail  String       @map("recipient_email") @db.NVarChar(320)
+  subject         String       @db.NVarChar(500)
+  emailBody       String       @map("email_body") @db.NVarChar(Max)
+  attachmentsJson String?      @map("attachments_json") @db.NVarChar(Max)
+  sentAt          DateTime?    @map("sent_at")
+  status          String       @default("DRAFT") @db.NVarChar(40)
+  gmailMessageId  String?      @map("gmail_message_id") @db.NVarChar(255)
+  gmailThreadId   String?      @map("gmail_thread_id") @db.NVarChar(255)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  application     Application  @relation(fields: [applicationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user            User         @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies         EmailReply[]
+
+  @@index([userId, status])
+  @@map("email_applications")
+}
+
+model EmailReply {
+  id                 String           @id @default(cuid()) @db.NVarChar(36)
+  emailApplicationId String           @map("email_application_id") @db.NVarChar(36)
+  applicationId      String           @map("application_id") @db.NVarChar(36)
+  senderEmail        String           @map("sender_email") @db.NVarChar(320)
+  subject            String           @db.NVarChar(500)
+  body               String           @db.NVarChar(Max)
+  replyType          String           @map("reply_type") @db.NVarChar(40)
+  priority           String           @db.NVarChar(40)
+  aiSummary          String           @map("ai_summary") @db.NVarChar(Max)
+  suggestedResponse  String?          @map("suggested_response") @db.NVarChar(Max)
+  receivedAt         DateTime         @map("received_at")
+  reviewedAt         DateTime?        @map("reviewed_at")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  emailApplication   EmailApplication @relation(fields: [emailApplicationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  application        Application      @relation(fields: [applicationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([applicationId, receivedAt])
+  @@map("email_replies")
+}
+
+model Recruiter {
+  id              String    @id @default(cuid()) @db.NVarChar(36)
+  userId          String    @map("user_id") @db.NVarChar(36)
+  name            String?   @db.NVarChar(255)
+  email           String    @db.NVarChar(320)
+  company         String?   @db.NVarChar(255)
+  linkedinUrl     String?   @map("linkedin_url") @db.NVarChar(2048)
+  phone           String?   @db.NVarChar(50)
+  country         String?   @db.NVarChar(120)
+  status          String    @default("NEW") @db.NVarChar(40)
+  lastContactedAt DateTime? @map("last_contacted_at")
+  followUpDate    DateTime? @map("follow_up_date")
+  notes           String?   @db.NVarChar(Max)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  user            User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, email])
+  @@map("recruiters")
+}
+
+model SearchKeyword {
+  id        String   @id @default(cuid()) @db.NVarChar(36)
+  userId    String   @map("user_id") @db.NVarChar(36)
+  keyword   String   @db.NVarChar(255)
+  location  String?  @db.NVarChar(255)
+  country   String?  @db.NVarChar(120)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, isActive])
+  @@map("search_keywords")
+}
+
+model Notification {
+  id           String   @id @default(cuid()) @db.NVarChar(36)
+  userId       String   @map("user_id") @db.NVarChar(36)
+  title        String   @db.NVarChar(255)
+  message      String   @db.NVarChar(Max)
+  type         String   @db.NVarChar(40)
+  isRead       Boolean  @default(false) @map("is_read")
+  metadataJson String?  @map("metadata_json") @db.NVarChar(Max)
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model AppSettings {
+  id                          String   @id @default(cuid()) @db.NVarChar(36)
+  userId                      String   @unique @map("user_id") @db.NVarChar(36)
+  aiProvider                  String   @default("OPENAI") @map("ai_provider") @db.NVarChar(40)
+  autoGenerateResume          Boolean  @default(true) @map("auto_generate_resume")
+  autoGenerateCoverLetter     Boolean  @default(true) @map("auto_generate_cover_letter")
+  emailApplicationsEnabled    Boolean  @default(false) @map("email_applications_enabled")
+  playwrightEnabled           Boolean  @default(false) @map("playwright_enabled")
+  requireApproval             Boolean  @default(true) @map("require_approval")
+  searchSchedule              String   @default("0 9,20 * * *") @map("search_schedule") @db.NVarChar(100)
+  notificationPreferencesJson String?  @map("notification_preferences_json") @db.NVarChar(Max)
+  createdAt                   DateTime @default(now()) @map("created_at")
+  updatedAt                   DateTime @updatedAt @map("updated_at")
+  user                        User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("app_settings")
+}
+
+model AuditLog {
+  id           String   @id @default(cuid()) @db.NVarChar(36)
+  userId       String?  @map("user_id") @db.NVarChar(36)
+  action       String   @db.NVarChar(100)
+  entityType   String   @map("entity_type") @db.NVarChar(100)
+  entityId     String?  @map("entity_id") @db.NVarChar(36)
+  metadataJson String?  @map("metadata_json") @db.NVarChar(Max)
+  ipAddress    String?  @map("ip_address") @db.NVarChar(45)
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User?    @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}

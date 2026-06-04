@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlserver://localhost:1433;database=global_autoapply_ai;user=sa;password=Passw0rd!;trustServerCertificate=true
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 30d
+      ALLOW_LOCAL_AI_FALLBACK: "true"
+      AI_PROVIDER: local
+      FRONTEND_URL: http://localhost:3000
+      BACKEND_URL: http://localhost:4000
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:4000/api
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm -w apps/api run prisma:validate
+      - run: npm -w apps/api run prisma:generate
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
